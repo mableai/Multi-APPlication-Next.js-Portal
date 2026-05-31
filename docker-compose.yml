@@ -1,0 +1,40 @@
+networks:
+  app-network:
+    driver: bridge
+services:
+  backend-java:
+    build: ./backend-java
+    container_name: property-market-java
+    restart: always
+    ports:
+      - "${JAVA_BACKEND_PORT}:8080"
+    networks:
+      - app-network
+    environment:
+      - TZ=${TZ}
+  backend-python:
+    build: ./backend-python
+    container_name: property-estimate-py
+    restart: always
+    ports:
+      - "${PY_BACKEND_PORT}:8080"
+    networks:
+      - app-network
+    environment:
+      - TZ=${TZ}
+    depends_on:
+      - backend-java
+  frontend:
+    build: ./frontend
+    container_name: property-portal-front
+    restart: always
+    ports:
+      - "${FRONTEND_PORT}:3000"
+    networks:
+      - app-network
+    environment:
+      - TZ=${TZ}
+      - NEXT_PUBLIC_PY_API_URL=http://${PY_SERVICE_NAME}:${PY_BACKEND_PORT}
+      - NEXT_PUBLIC_JAVA_API_URL=http://${JAVA_SERVICE_NAME}:${JAVA_BACKEND_PORT}
+    depends_on:
+      - backend-python
