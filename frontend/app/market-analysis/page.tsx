@@ -373,44 +373,46 @@ ${dashboardData.trends.map(t =>
           ))}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-gray-700">房产类型</label>
-            <select
-              value={filters.propertyType}
-              onChange={(e) => setFilters({...filters, propertyType: e.target.value})}
-              className="select-field"
-            >
-              {filterOptions?.propertyTypes.map(opt => (
-                <option key={opt} value={opt}>{opt === 'all' ? '全部类型' : opt}</option>
-              ))}
-            </select>
+        {activeTab === 'table' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">房产类型</label>
+              <select
+                value={filters.propertyType}
+                onChange={(e) => setFilters({...filters, propertyType: e.target.value})}
+                className="select-field"
+              >
+                {filterOptions?.propertyTypes.map(opt => (
+                  <option key={opt} value={opt}>{opt === 'all' ? '全部类型' : opt}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">价格区间</label>
+              <select
+                value={filters.priceRange}
+                onChange={(e) => setFilters({...filters, priceRange: e.target.value})}
+                className="select-field"
+              >
+                {filterOptions?.priceRanges.map(opt => (
+                  <option key={opt} value={opt}>{opt === 'all' ? '全部价格' : opt}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">区域</label>
+              <select
+                value={filters.location}
+                onChange={(e) => setFilters({...filters, location: e.target.value})}
+                className="select-field"
+              >
+                {filterOptions?.locations.map(opt => (
+                  <option key={opt} value={opt}>{opt === 'all' ? '全部区域' : opt}</option>
+                ))}
+              </select>
+            </div>
           </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-gray-700">价格区间</label>
-            <select
-              value={filters.priceRange}
-              onChange={(e) => setFilters({...filters, priceRange: e.target.value})}
-              className="select-field"
-            >
-              {filterOptions?.priceRanges.map(opt => (
-                <option key={opt} value={opt}>{opt === 'all' ? '全部价格' : opt}</option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-gray-700">区域</label>
-            <select
-              value={filters.location}
-              onChange={(e) => setFilters({...filters, location: e.target.value})}
-              className="select-field"
-            >
-              {filterOptions?.locations.map(opt => (
-                <option key={opt} value={opt}>{opt === 'all' ? '全部区域' : opt}</option>
-              ))}
-            </select>
-          </div>
-        </div>
+        )}
 
         {activeTab === 'dashboard' && dashboardData && (
           <div ref={dashboardRef} className="space-y-8">
