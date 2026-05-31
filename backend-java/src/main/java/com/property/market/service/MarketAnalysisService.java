@@ -21,15 +21,18 @@ public class MarketAnalysisService {
         List<PropertyRecord> data = new ArrayList<>();
 
         data.add(new PropertyRecord("PROP-001", "Single Family", "urban", 1997, 1550, 3, 2.0, 6800, 4.1, 7.6, LocalDateTime.now().minusDays(10)));
-        data.add(new PropertyRecord("PROP-002", "Single Family", "suburban", 2008, 2200, 4, 2.5, 9600, 7.0, 8.8, LocalDateTime.now().minusDays(5)));
-        data.add(new PropertyRecord("PROP-003", "Apartment", "urban", 1982, 1180, 2, 1.0, 5100, 2.5, 6.7, LocalDateTime.now().minusDays(20)));
-        data.add(new PropertyRecord("PROP-004", "Condo", "suburban", 2001, 1870, 3, 2.5, 7900, 5.5, 8.3, LocalDateTime.now().minusDays(15)));
-        data.add(new PropertyRecord("PROP-005", "Townhouse", "rural", 1990, 1430, 3, 1.5, 6200, 3.3, 7.2, LocalDateTime.now().minusDays(8)));
-        data.add(new PropertyRecord("PROP-006", "Single Family", "suburban", 2013, 2300, 4, 3.0, 10300, 8.0, 9.2, LocalDateTime.now().minusDays(3)));
-        data.add(new PropertyRecord("PROP-007", "Apartment", "urban", 1999, 1650, 3, 2.0, 7100, 4.2, 7.8, LocalDateTime.now().minusDays(12)));
-        data.add(new PropertyRecord("PROP-008", "Condo", "rural", 1979, 1020, 2, 1.0, 4400, 2.0, 6.5, LocalDateTime.now().minusDays(25)));
-        data.add(new PropertyRecord("PROP-009", "Townhouse", "suburban", 2005, 2100, 4, 2.5, 9200, 6.8, 8.6, LocalDateTime.now().minusDays(7)));
-        data.add(new PropertyRecord("PROP-010", "Single Family", "rural", 1988, 1350, 3, 1.0, 5700, 3.1, 7.0, LocalDateTime.now().minusDays(18)));
+        data.add(new PropertyRecord("PROP-002", "Single Family", "suburban", 2008, 2200, 4, 2.5, 9600, 7.0, 8.6, LocalDateTime.now().minusDays(5)));
+        data.add(new PropertyRecord("PROP-003", "Single Family", "suburban", 2008, 2200, 4, 2.5, 9600, 7.0, 8.8, LocalDateTime.now().minusDays(11)));
+        data.add(new PropertyRecord("PROP-004", "Apartment", "urban", 1982, 1180, 2, 1.0, 5100, 2.5, 6.7, LocalDateTime.now().minusDays(20)));
+        data.add(new PropertyRecord("PROP-005", "Condo", "suburban", 2001, 1870, 3, 2.5, 7900, 5.5, 8.3, LocalDateTime.now().minusDays(15)));
+        data.add(new PropertyRecord("PROP-006", "Townhouse", "rural", 1990, 1430, 3, 1.5, 6200, 3.3, 7.2, LocalDateTime.now().minusDays(8)));
+        data.add(new PropertyRecord("PROP-007", "Single Family", "suburban", 2013, 2300, 4, 3.0, 10300, 8.0, 9.2, LocalDateTime.now().minusDays(3)));
+        data.add(new PropertyRecord("PROP-008", "Apartment", "urban", 1999, 1650, 3, 2.0, 7100, 4.2, 7.8, LocalDateTime.now().minusDays(12)));
+        data.add(new PropertyRecord("PROP-009", "Condo", "rural", 1979, 1020, 2, 1.0, 4400, 2.0, 6.5, LocalDateTime.now().minusDays(25)));
+        data.add(new PropertyRecord("PROP-010", "Townhouse", "rural", 1979, 2100, 4, 2.5, 4400, 2.0, 6.5, LocalDateTime.now().minusDays(26)));
+        data.add(new PropertyRecord("PROP-011", "Apartment", "rural", 1979, 1020, 2, 1.0, 4400, 2.0, 6.5, LocalDateTime.now().minusDays(27)));
+        data.add(new PropertyRecord("PROP-012", "Townhouse", "suburban", 2005, 2100, 4, 2.5, 9200, 6.8, 8.6, LocalDateTime.now().minusDays(7)));
+        data.add(new PropertyRecord("PROP-013", "Single Family", "rural", 1988, 1350, 3, 1.0, 5700, 3.1, 7.0, LocalDateTime.now().minusDays(18)));
 
         return data;
     }
