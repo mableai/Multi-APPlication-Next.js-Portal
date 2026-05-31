@@ -40,7 +40,7 @@ public class MarketAnalysisService {
                 .collect(Collectors.groupingBy(PropertyRecord::propertyType, Collectors.counting()));
 
         List<SegmentData> segments = countByType.entrySet().stream()
-                .map(e -> new SegmentData(e.getKey(), e.getValue() * 100.0 / dataset.size()))
+                .map(e -> new SegmentData(e.getKey(), e.getValue() * 100.0 / dataset.size(), e.getValue()))
                 .sorted(Comparator.comparingDouble(SegmentData::percentage).reversed())
                 .toList();
 
@@ -49,8 +49,10 @@ public class MarketAnalysisService {
                 .sorted().skip(dataset.size() / 2).findFirst().orElse(1600);
         long totalListings = dataset.size();
         int avgDaysOnMarket = 15;
+        double avgBedrooms = dataset.stream().mapToInt(PropertyRecord::bedrooms).average().orElse(3.0);
+        double avgBathrooms = dataset.stream().mapToDouble(PropertyRecord::bathrooms).average().orElse(2.0);
 
-        MarketStats stats = new MarketStats(avgSqft, medianSqft, (int) totalListings, avgDaysOnMarket);
+        MarketStats stats = new MarketStats(avgSqft, medianSqft, (int) totalListings, avgDaysOnMarket, avgSqft, avgBedrooms, avgBathrooms);
 
         List<MonthlyTrend> trends = getTrends(6);
 
@@ -60,12 +62,19 @@ public class MarketAnalysisService {
                         Collectors.summarizingDouble(PropertyRecord::sqft)
                 ));
 
+        Map<String, DoubleSummaryStatistics> schoolRatingByLocation = dataset.stream()
+                .collect(Collectors.groupingBy(
+                        PropertyRecord::location,
+                        Collectors.summarizingDouble(PropertyRecord::schoolRating)
+                ));
+
         List<LocationStats> locationStats = sqftByLocation.entrySet().stream()
                 .map(e -> new LocationStats(
                         e.getKey(),
                         e.getValue().getAverage(),
                         e.getValue().getCount(),
-                        calculateGrowthRate(e.getKey())
+                        calculateGrowthRate(e.getKey()),
+                        schoolRatingByLocation.get(e.getKey()) != null ? schoolRatingByLocation.get(e.getKey()).getAverage() : 7.0
                 ))
                 .sorted(Comparator.comparingDouble(LocationStats::avgPrice).reversed())
                 .toList();
@@ -98,7 +107,8 @@ public class MarketAnalysisService {
         for (int i = 0; i < months.length; i++) {
             double sqft = baseSqft * (0.95 + (i * 0.02));
             int sales = data.size() / 6 + (i * 2);
-            trends.add(new MonthlyTrend(months[i], sqft, Math.max(sales, 1)));
+            int daysOnMarket = 18 - (i * 1);
+            trends.add(new MonthlyTrend(months[i], sqft, Math.max(sales, 1), Math.max(daysOnMarket, 10)));
         }
         return trends;
     }
@@ -108,7 +118,7 @@ public class MarketAnalysisService {
                 .collect(Collectors.groupingBy(PropertyRecord::propertyType, Collectors.counting()));
 
         return counts.entrySet().stream()
-                .map(e -> new SegmentData(e.getKey(), e.getValue() * 100.0 / data.size()))
+                .map(e -> new SegmentData(e.getKey(), e.getValue() * 100.0 / data.size(), e.getValue()))
                 .sorted(Comparator.comparingDouble(SegmentData::percentage).reversed())
                 .toList();
     }
@@ -117,7 +127,9 @@ public class MarketAnalysisService {
         double avg = data.stream().mapToInt(PropertyRecord::sqft).average().orElse(1600);
         double median = data.stream().mapToInt(PropertyRecord::sqft)
                 .sorted().skip(data.size() / 2).findFirst().orElse(1600);
-        return new MarketStats(avg, median, data.size(), 15);
+        double avgBedrooms = data.stream().mapToInt(PropertyRecord::bedrooms).average().orElse(3.0);
+        double avgBathrooms = data.stream().mapToDouble(PropertyRecord::bathrooms).average().orElse(2.0);
+        return new MarketStats(avg, median, data.size(), 15, avg, avgBedrooms, avgBathrooms);
     }
 
     public List<MonthlyTrend> getTrends(int months) {
@@ -129,7 +141,8 @@ public class MarketAnalysisService {
             double growth = (i - 6) * 0.015;
             double sqft = baseSqft * (1 + growth);
             int sales = 100 + (i * 10);
-            trends.add(new MonthlyTrend(monthNames[i], sqft, sales));
+            int daysOnMarket = 20 - (i * 1);
+            trends.add(new MonthlyTrend(monthNames[i], sqft, sales, Math.max(daysOnMarket, 10)));
         }
         return trends;
     }
@@ -140,7 +153,7 @@ public class MarketAnalysisService {
                 .collect(Collectors.groupingBy(PropertyRecord::propertyType, Collectors.counting()));
 
         return counts.entrySet().stream()
-                .map(e -> new SegmentData(e.getKey(), e.getValue() * 100.0 / dataset.size()))
+                .map(e -> new SegmentData(e.getKey(), e.getValue() * 100.0 / dataset.size(), e.getValue()))
                 .sorted(Comparator.comparingDouble(SegmentData::percentage).reversed())
                 .toList();
     }
@@ -185,12 +198,19 @@ public class MarketAnalysisService {
                         Collectors.summarizingDouble(PropertyRecord::sqft)
                 ));
 
+        Map<String, DoubleSummaryStatistics> schoolStats = dataset.stream()
+                .collect(Collectors.groupingBy(
+                        PropertyRecord::location,
+                        Collectors.summarizingDouble(PropertyRecord::schoolRating)
+                ));
+
         return stats.entrySet().stream()
                 .map(e -> new LocationStats(
                         e.getKey(),
                         e.getValue().getAverage(),
                         e.getValue().getCount(),
-                        calculateGrowthRate(e.getKey())
+                        calculateGrowthRate(e.getKey()),
+                        schoolStats.get(e.getKey()) != null ? schoolStats.get(e.getKey()).getAverage() : 7.0
                 ))
                 .sorted(Comparator.comparingDouble(LocationStats::avgPrice).reversed())
                 .toList();
@@ -215,7 +235,7 @@ public class MarketAnalysisService {
         double simulatedSqft = baseSqft * typeMultiplier * locationMultiplier * rateImpact * demandImpact;
 
         Map<String, Double> factorBreakdown = new HashMap<>();
-        factorBreakdown.put("baseSqft", baseSqft);
+        factorBreakdown.put("basePrice", baseSqft);
         factorBreakdown.put("typeMultiplier", typeMultiplier);
         factorBreakdown.put("locationMultiplier", locationMultiplier);
         factorBreakdown.put("rateImpact", rateImpact);

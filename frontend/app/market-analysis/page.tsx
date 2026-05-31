@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import html2canvas from 'html2canvas'
 import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell,
-  AreaChart, Area
+  AreaChart, Area, ComposedChart, Scatter
 } from 'recharts'
 
 interface MarketStats {
@@ -12,17 +13,22 @@ interface MarketStats {
   medianPrice: number
   totalListings: number
   avgDaysOnMarket: number
+  avgSquareFootage: number
+  avgBedrooms: number
+  avgBathrooms: number
 }
 
 interface MonthlyTrend {
   month: string
   avgPrice: number
   volume: number
+  avgDaysOnMarket: number
 }
 
 interface SegmentData {
   name: string
   percentage: number
+  count: number
 }
 
 interface LocationStats {
@@ -30,6 +36,7 @@ interface LocationStats {
   avgPrice: number
   listingCount: number
   priceGrowth: number
+  avgSchoolRating: number
 }
 
 interface DashboardData {
@@ -72,7 +79,7 @@ interface TableRow {
   date: string
 }
 
-const COLORS = ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#00f2fe']
+const COLORS = ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#00f2fe', '#11998e', '#38ef7d']
 
 export default function MarketAnalysisPage() {
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
@@ -90,6 +97,8 @@ export default function MarketAnalysisPage() {
   const [tableData, setTableData] = useState<TableRow[]>([])
   const [sortConfig, setSortConfig] = useState<{ key: keyof TableRow; direction: 'asc' | 'desc' }>({ key: 'sqft', direction: 'desc' })
   const [searchTerm, setSearchTerm] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const dashboardRef = useRef<HTMLDivElement>(null)
 
   const apiUrl = process.env.NEXT_PUBLIC_JAVA_API_URL || 'http://localhost:8000'
 
@@ -183,26 +192,86 @@ export default function MarketAnalysisPage() {
     }
   }
 
+  const exportToImage = async () => {
+    if (!dashboardRef.current || !dashboardData) return
+    
+    setExporting(true)
+    try {
+      const canvas = await html2canvas(dashboardRef.current, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false
+      })
+      
+      const link = document.createElement('a')
+      link.download = `market-report-${new Date().toISOString().split('T')[0]}.png`
+      link.href = canvas.toDataURL('image/png')
+      link.click()
+    } catch (e) {
+      console.error('Failed to export image:', e)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const exportToPdf = () => {
-    const content = `
-Property Market Analysis Report
-Generated: ${new Date().toLocaleString()}
-=====================================
+    if (!dashboardData) return
+    
+    const reportContent = `
+╔══════════════════════════════════════════════════════════════════════════╗
+║                    房产市场分析报告                                       ║
+╚══════════════════════════════════════════════════════════════════════════╝
 
-Summary Statistics:
-- Average Price: $${dashboardData?.stats.avgPrice.toLocaleString() || 'N/A'}
-- Median Price: $${dashboardData?.stats.medianPrice.toLocaleString() || 'N/A'}
-- Total Listings: ${dashboardData?.stats.totalListings || 'N/A'}
-- Avg Days on Market: ${dashboardData?.stats.avgDaysOnMarket || 'N/A'} days
+──────────────────────────────────────────────────────────────────────────────
+                        报告概览
+──────────────────────────────────────────────────────────────────────────────
 
-Property Segments:
-${dashboardData?.segments.map(s => `- ${s.name}: ${s.percentage.toFixed(1)}%`).join('\n') || ''}
+📅 生成日期: ${new Date().toLocaleString('zh-CN')}
 
-Location Analysis:
-${dashboardData?.locationStats.map(l => `- ${l.location}: Avg $${l.avgPrice.toLocaleString()} (${l.priceGrowth.toFixed(1)}% growth)`).join('\n') || ''}
+──────────────────────────────────────────────────────────────────────────────
+                        市场统计摘要
+──────────────────────────────────────────────────────────────────────────────
+
+💰 平均价格:       $${dashboardData.stats.avgPrice.toLocaleString()}
+📈 中位数价格:     $${dashboardData.stats.medianPrice.toLocaleString()}
+🏠 挂牌总数:       ${dashboardData.stats.totalListings} 套
+⏱️ 平均挂牌天数:   ${dashboardData.stats.avgDaysOnMarket} 天
+📐 平均面积:       ${dashboardData.stats.avgSquareFootage.toLocaleString()} 平方英尺
+🛏️ 平均卧室数:     ${dashboardData.stats.avgBedrooms.toFixed(1)} 间
+🚿 平均卫生间数:   ${dashboardData.stats.avgBathrooms.toFixed(1)} 间
+
+──────────────────────────────────────────────────────────────────────────────
+                        房产类型分布
+──────────────────────────────────────────────────────────────────────────────
+
+${dashboardData.segments.map(s => `${s.name}: ${s.percentage.toFixed(1)}% (${s.count}套)`).join('\n')}
+
+──────────────────────────────────────────────────────────────────────────────
+                        区域分析
+──────────────────────────────────────────────────────────────────────────────
+
+${dashboardData.locationStats.map(l => 
+  `${l.location} | 均价: $${l.avgPrice.toLocaleString()} | 挂牌: ${l.listingCount}套 | 涨幅: ${l.priceGrowth > 0 ? '+' : ''}${l.priceGrowth.toFixed(1)}% | 学校评分: ${l.avgSchoolRating.toFixed(1)}`
+).join('\n')}
+
+──────────────────────────────────────────────────────────────────────────────
+                        月度趋势概览
+──────────────────────────────────────────────────────────────────────────────
+
+${dashboardData.trends.map(t => 
+  `${t.month} | 均价: $${t.avgPrice.toLocaleString()} | 销量: ${t.volume}套 | 平均挂牌: ${t.avgDaysOnMarket}天`
+).join('\n')}
+
+──────────────────────────────────────────────────────────────────────────────
+                        报告结束
+──────────────────────────────────────────────────────────────────────────────
+
+📊 数据来源: Property Analytics Portal
+⚠️ 本报告仅供参考，不构成投资建议
     `.trim()
 
-    const blob = new Blob([content], { type: 'text/plain' })
+    const blob = new Blob([reportContent], { type: 'text/plain;charset=utf-8' })
     const url = window.URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -255,7 +324,7 @@ ${dashboardData?.locationStats.map(l => `- ${l.location}: Avg $${l.avgPrice.toLo
             <h1 className="text-4xl font-bold text-gradient mb-2">房产市场分析</h1>
             <p className="text-gray-500">实时数据洞察与智能预测</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 flex-wrap">
             <button
               onClick={exportToCsv}
               className="btn-secondary flex items-center gap-2"
@@ -264,6 +333,16 @@ ${dashboardData?.locationStats.map(l => `- ${l.location}: Avg $${l.avgPrice.toLo
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
               导出CSV
+            </button>
+            <button
+              onClick={exportToImage}
+              disabled={exporting}
+              className="btn-secondary flex items-center gap-2"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              {exporting ? '生成中...' : '生成图片'}
             </button>
             <button
               onClick={exportToPdf}
@@ -334,17 +413,22 @@ ${dashboardData?.locationStats.map(l => `- ${l.location}: Avg $${l.avgPrice.toLo
         </div>
 
         {activeTab === 'dashboard' && dashboardData && (
-          <div className="space-y-8">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div ref={dashboardRef} className="space-y-8">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
               {[
-                { label: '平均价格', value: `$${dashboardData.stats.avgPrice.toLocaleString()}`, color: 'from-blue-500 to-cyan-400', icon: '💰' },
-                { label: '中位数价格', value: `$${dashboardData.stats.medianPrice.toLocaleString()}`, color: 'from-green-500 to-emerald-400', icon: '📈' },
-                { label: '挂牌总数', value: dashboardData.stats.totalListings.toString(), color: 'from-purple-500 to-pink-400', icon: '🏠' },
-                { label: '平均挂牌天数', value: `${dashboardData.stats.avgDaysOnMarket}天`, color: 'from-orange-500 to-red-400', icon: '⏱️' },
+                { label: '平均价格', value: `$${dashboardData.stats.avgPrice.toLocaleString()}`, color: 'from-blue-500 to-cyan-400', icon: '💰', trend: '+2.3%' },
+                { label: '中位数价格', value: `$${dashboardData.stats.medianPrice.toLocaleString()}`, color: 'from-green-500 to-emerald-400', icon: '📈', trend: '+1.8%' },
+                { label: '挂牌总数', value: dashboardData.stats.totalListings.toString(), color: 'from-purple-500 to-pink-400', icon: '🏠', trend: '+12' },
+                { label: '平均挂牌天数', value: `${dashboardData.stats.avgDaysOnMarket}天`, color: 'from-orange-500 to-red-400', icon: '⏱️', trend: '-5天' },
+                { label: '平均面积', value: `${dashboardData.stats.avgSquareFootage.toLocaleString()}ft²`, color: 'from-indigo-500 to-purple-400', icon: '📐', trend: '+5%' },
+                { label: '平均卧室', value: `${dashboardData.stats.avgBedrooms.toFixed(1)}间`, color: 'from-teal-500 to-cyan-400', icon: '🛏️', trend: '稳定' },
               ].map((stat, index) => (
                 <div key={index} className="stat-card group">
-                  <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${stat.color} flex items-center justify-center text-white text-xl mb-4 shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                    {stat.icon}
+                  <div className="flex items-center justify-between mb-4">
+                    <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${stat.color} flex items-center justify-center text-white text-xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
+                      {stat.icon}
+                    </div>
+                    <span className="text-xs font-semibold text-green-600 bg-green-50 px-2 py-1 rounded-full">{stat.trend}</span>
                   </div>
                   <p className="text-sm text-gray-500 mb-1">{stat.label}</p>
                   <p className="text-2xl font-bold text-gray-800">{stat.value}</p>
@@ -352,67 +436,51 @@ ${dashboardData?.locationStats.map(l => `- ${l.location}: Avg $${l.avgPrice.toLo
               ))}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="chart-container">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="chart-container lg:col-span-2">
                 <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
                   <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center text-white text-sm">📈</span>
-                  月度价格趋势
+                  月度市场趋势分析
                 </h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <AreaChart data={dashboardData.trends}>
+                <ResponsiveContainer width="100%" height={350}>
+                  <ComposedChart data={dashboardData.trends}>
                     <defs>
                       <linearGradient id="colorPrice" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#667eea" stopOpacity={0.8}/>
                         <stop offset="95%" stopColor="#667eea" stopOpacity={0.1}/>
                       </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                    <XAxis dataKey="month" stroke="#9ca3af" />
-                    <YAxis stroke="#9ca3af" />
-                    <Tooltip formatter={(value) => [`$${Number(value).toLocaleString()}`, '平均价格']} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
-                    <Area type="monotone" dataKey="avgPrice" stroke="#667eea" fill="url(#colorPrice)" strokeWidth={3} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="chart-container">
-                <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500 to-emerald-400 flex items-center justify-center text-white text-sm">📊</span>
-                  月度销售量
-                </h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={dashboardData.trends}>
-                    <defs>
                       <linearGradient id="colorVolume" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                     <XAxis dataKey="month" stroke="#9ca3af" />
-                    <YAxis stroke="#9ca3af" />
+                    <YAxis yAxisId="left" stroke="#667eea" />
+                    <YAxis yAxisId="right" orientation="right" stroke="#10b981" />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
-                    <Bar dataKey="volume" fill="url(#colorVolume)" radius={[8, 8, 0, 0]} />
-                  </BarChart>
+                    <Legend />
+                    <Area yAxisId="left" type="monotone" dataKey="avgPrice" stroke="#667eea" fill="url(#colorPrice)" name="平均价格" strokeWidth={3} />
+                    <Bar yAxisId="right" dataKey="volume" fill="url(#colorVolume)" name="销量" radius={[4, 4, 0, 0]} />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="chart-container">
                 <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
                   <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-pink-400 flex items-center justify-center text-white text-sm">🥧</span>
                   房产类型分布
                 </h3>
-                <ResponsiveContainer width="100%" height={300}>
+                <ResponsiveContainer width="100%" height={350}>
                   <PieChart>
                     <Pie
                       data={dashboardData.segments}
                       cx="50%"
                       cy="50%"
                       labelLine={false}
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      label={({ name, percent, count }) => `${name}\n${(percent * 100).toFixed(0)}%\n(${count}套)`}
                       outerRadius={100}
+                      innerRadius={50}
                       fill="#8884d8"
                       dataKey="percentage"
                     >
@@ -420,15 +488,17 @@ ${dashboardData?.locationStats.map(l => `- ${l.location}: Avg $${l.avgPrice.toLo
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
+                    <Tooltip formatter={(value, name, props) => [`${((value as number) * 100).toFixed(1)}%`, props.payload.name]} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
+            </div>
 
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="chart-container">
                 <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-red-400 flex items-center justify-center text-white text-sm">📍</span>
-                  区域分析
+                  <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500 to-emerald-400 flex items-center justify-center text-white text-sm">📊</span>
+                  区域价格对比
                 </h3>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={dashboardData.locationStats} layout="vertical">
@@ -440,13 +510,70 @@ ${dashboardData?.locationStats.map(l => `- ${l.location}: Avg $${l.avgPrice.toLo
                   </BarChart>
                 </ResponsiveContainer>
               </div>
+
+              <div className="chart-container">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-red-400 flex items-center justify-center text-white text-sm">📍</span>
+                  区域评分分布
+                </h3>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={dashboardData.locationStats} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                    <XAxis type="number" domain={[0, 10]} stroke="#9ca3af" />
+                    <YAxis dataKey="location" type="category" stroke="#9ca3af" />
+                    <Tooltip formatter={(value) => [`${((value as number)).toFixed(1)}分`, '学校评分']} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
+                    <Bar dataKey="avgSchoolRating" fill="#f5576c" radius={[0, 8, 8, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="chart-container">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-400 flex items-center justify-center text-white text-sm">📉</span>
+                  挂牌天数趋势
+                </h3>
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={dashboardData.trends}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                    <XAxis dataKey="month" stroke="#9ca3af" />
+                    <YAxis stroke="#9ca3af" />
+                    <Tooltip formatter={(value) => [`${value}天`, '平均挂牌天数']} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
+                    <Line type="monotone" dataKey="avgDaysOnMarket" stroke="#4facfe" strokeWidth={3} dot={{ strokeWidth: 2 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="chart-container">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-500 to-green-400 flex items-center justify-center text-white text-sm">📈</span>
+                  价格涨幅排名
+                </h3>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={dashboardData.locationStats}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                    <XAxis dataKey="location" stroke="#9ca3af" />
+                    <YAxis stroke="#9ca3af" />
+                    <Tooltip formatter={(value) => [`${(value as number) > 0 ? '+' : ''}${((value as number)).toFixed(1)}%`, '价格涨幅']} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
+                    <Bar dataKey="priceGrowth" fill="#11998e" radius={[8, 8, 0, 0]}>
+                      {dashboardData.locationStats.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.priceGrowth >= 0 ? '#11998e' : '#f5576c'} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
 
             <div className="gradient-card rounded-2xl p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-6 flex items-center gap-2">
-                <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-400 flex items-center justify-center text-white text-sm">📋</span>
-                区域对比详情
-              </h3>
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-400 flex items-center justify-center text-white text-sm">📋</span>
+                  区域综合分析报告
+                </h3>
+                <span className="text-xs text-gray-500">数据更新于 {new Date().toLocaleDateString()}</span>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
@@ -454,7 +581,8 @@ ${dashboardData?.locationStats.map(l => `- ${l.location}: Avg $${l.avgPrice.toLo
                       <th className="px-6 py-4 text-left text-sm rounded-tl-xl">区域</th>
                       <th className="px-6 py-4 text-left text-sm">平均价格</th>
                       <th className="px-6 py-4 text-left text-sm">挂牌数量</th>
-                      <th className="px-6 py-4 text-left text-sm rounded-tr-xl">价格涨幅</th>
+                      <th className="px-6 py-4 text-left text-sm">价格涨幅</th>
+                      <th className="px-6 py-4 text-left text-sm rounded-tr-xl">学校评分</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -468,6 +596,15 @@ ${dashboardData?.locationStats.map(l => `- ${l.location}: Avg $${l.avgPrice.toLo
                             loc.priceGrowth > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
                           }`}>
                             {loc.priceGrowth > 0 ? '+' : ''}{loc.priceGrowth.toFixed(1)}%
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                            loc.avgSchoolRating >= 8 ? 'bg-green-100 text-green-700' :
+                            loc.avgSchoolRating >= 6 ? 'bg-yellow-100 text-yellow-700' :
+                            'bg-red-100 text-red-700'
+                          }`}>
+                            {loc.avgSchoolRating.toFixed(1)}
                           </span>
                         </td>
                       </tr>

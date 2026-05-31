@@ -4,5 +4,8 @@ public record MarketStats(
     double avgPrice,
     double medianPrice,
     int totalListings,
-    int avgDaysOnMarket
+    int avgDaysOnMarket,
+    double avgSquareFootage,
+    double avgBedrooms,
+    double avgBathrooms
 ) {}
